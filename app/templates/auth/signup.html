@@ -85,7 +85,10 @@ async function doSignup() {
   try {
     const res  = await fetch('/auth/api/signup', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': document.querySelector('meta[name="csrf-token"]')?.content || '',
+      },
       body: JSON.stringify({ username, email, password, confirm_password }),
     });
     const data = await res.json();

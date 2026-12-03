@@ -65,16 +65,17 @@ def normalize_and_validate_url(raw: str, max_len: int = 2048) -> tuple[str, str]
     return cleaned, hostname
 
 
-def ssrf_guard_or_raise(hostname: str) -> None:
+def resolve_public_addresses(hostname: str) -> list[str]:
     """
-    Resolve hostname and block private / reserved IP ranges (SSRF prevention).
-    Raises ValueError if the target resolves to a non-routable address.
+    Resolve hostname and return its IPs only if every result is publicly routable.
+    Raises ValueError if DNS fails or any result is private/reserved.
     """
     try:
         infos = socket.getaddrinfo(hostname, None)
     except socket.gaierror as exc:
         raise ValueError(f"Cannot resolve hostname: {exc}") from exc
 
+    addresses: list[str] = []
     for info in infos:
         ip_str = info[4][0]
         try:
@@ -95,6 +96,17 @@ def ssrf_guard_or_raise(hostname: str) -> None:
                 "Target resolves to a private or reserved IP address. "
                 "Only public internet targets are allowed."
             )
+        if ip_str not in addresses:
+            addresses.append(ip_str)
+
+    if not addresses:
+        raise ValueError("Target did not resolve to a public IP address.")
+    return addresses
+
+
+def ssrf_guard_or_raise(hostname: str) -> list[str]:
+    """Validate all DNS answers and return public IPs for pinned connections."""
+    return resolve_public_addresses(hostname)
 
 
 def validate_username(username: str) -> str:

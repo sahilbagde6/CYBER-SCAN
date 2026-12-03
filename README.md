@@ -2,7 +2,7 @@
 
 > ⚠️ **For authorized use only.** Only scan systems you own or have explicit permission to test.
 
-A production-grade Flask security reconnaissance toolkit with a cyberpunk UI, user authentication, scan history, and PDF/JSON export.
+A Flask security reconnaissance learning project with a cyberpunk UI, user authentication, scan history, and PDF/JSON export. It is not a substitute for a professionally reviewed production scanner.
 
 ---
 
@@ -35,12 +35,15 @@ pip install -r requirements.txt
 
 # 3. Configure environment
 cp .env.example .env
-# Edit .env and set a strong SECRET_KEY
+# Set SECRET_KEY to a random value of at least 32 characters before deployment.
 
 # 4. Run
 python run.py
 # Open http://127.0.0.1:5000
 ```
+
+Windows PowerShell users can copy the template with `Copy-Item .env.example .env`.
+The development server binds to `127.0.0.1` and starts with debug mode disabled by default.
 
 ---
 
@@ -159,11 +162,14 @@ Download a formatted PDF report.
 ## Security Notes
 
 - Passwords hashed with PBKDF2-SHA256 via `werkzeug.security`
-- SSRF guard blocks private/loopback/reserved IPs
+- Target validation blocks private/loopback/reserved DNS results; redirects are not followed by scanner HTTP probes
 - Rate limiting: 12 scans/min, 10 logins/min, 5 signups/min
-- CSRF protection enabled (disabled in dev for easy API testing)
+- CSRF protection applies to browser/API requests; the UI sends the CSRF token with JSON mutations
 - `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` added to every response
 - Session cookies: `HttpOnly`, `SameSite=Lax`, `Secure` in production
+- Set a long random `SECRET_KEY` and `FLASK_ENV=production` before deployment; production startup fails if the key is missing or too short
+- Run behind an outbound network policy that blocks loopback, private, link-local, and cloud metadata IP ranges. DNS preflight checks cannot eliminate a DNS-rebinding race by themselves.
+- Scan only systems you own or have explicit authorization to assess. Do not expose this learning project as a public scanning service without a separate security review.
 
 
 ## 👨‍💻 Author

@@ -37,7 +37,7 @@ def signup():
     return render_template("auth/signup.html")
 
 
-@bp.get("/logout")
+@bp.post("/logout")
 @login_required
 def logout():
     log.info("User logged out: %s", current_user.username)

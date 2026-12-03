@@ -10,7 +10,7 @@ from datetime import datetime
 from flask import Blueprint, request, jsonify, current_app, send_file, Response
 from flask_login import login_required, current_user
 
-from ..extensions import limiter, csrf
+from ..extensions import limiter
 from ..utils.validators import normalize_and_validate_url, ssrf_guard_or_raise, sanitize_str
 from ..utils.http_client import fetch_url
 from ..utils.storage import insert_scan, list_scans, get_scan_by_id
@@ -25,10 +25,6 @@ from ..scanners.tech import detect_technologies
 log = logging.getLogger(__name__)
 
 bp = Blueprint("api", __name__, url_prefix="/api")
-
-# CSRF exempt for JSON API endpoints (protected by Login + rate limiting instead)
-csrf.exempt(bp)
-
 
 # ── Scan ───────────────────────────────────────────────────────────────────
 
@@ -55,7 +51,7 @@ def scan():
         url, hostname = normalize_and_validate_url(
             raw_url, max_len=current_app.config["MAX_URL_LENGTH"]
         )
-        ssrf_guard_or_raise(hostname)
+        approved_addresses = ssrf_guard_or_raise(hostname)
     except ValueError as exc:
         return jsonify({"ok": False, "error": str(exc)}), 400
 
@@ -71,7 +67,7 @@ def scan():
 
     ports_info = (
         scan_common_ports(
-            hostname=hostname,
+            hostname=approved_addresses[0],
             ports=cfg["COMMON_PORTS"],
             timeout=cfg["PORT_SCAN_TIMEOUT"],
             workers=cfg["PORT_SCAN_WORKERS"],
@@ -145,7 +141,7 @@ def history():
 @login_required
 def export_json(scan_id: int):
     """Export a scan result as a downloadable JSON file."""
-    row = get_scan_by_id(current_app.config["DB_PATH"], scan_id)
+    row = get_scan_by_id(current_app.config["DB_PATH"], scan_id, user_id=current_user.id)
     if not row:
         return jsonify({"ok": False, "error": "Scan not found."}), 404
 
@@ -160,7 +156,7 @@ def export_json(scan_id: int):
 @login_required
 def export_pdf(scan_id: int):
     """Export a scan result as a formatted PDF report."""
-    row = get_scan_by_id(current_app.config["DB_PATH"], scan_id)
+    row = get_scan_by_id(current_app.config["DB_PATH"], scan_id, user_id=current_user.id)
     if not row:
         return jsonify({"ok": False, "error": "Scan not found."}), 404
 
