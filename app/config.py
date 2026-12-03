@@ -17,7 +17,7 @@ class Config:
     """Base configuration shared across all environments."""
 
     # Security
-    SECRET_KEY: str = os.environ.get("SECRET_KEY", "dev-fallback-change-in-production")
+    SECRET_KEY: str = os.environ.get("SECRET_KEY", "")
     WTF_CSRF_ENABLED: bool = True
     SESSION_COOKIE_HTTPONLY: bool = True
     SESSION_COOKIE_SAMESITE: str = "Lax"
@@ -30,7 +30,7 @@ class Config:
 
     # Rate limiting
     SCAN_RATE_LIMIT: str = f"{os.environ.get('SCAN_RATE_LIMIT', '12')} per minute"
-    DEFAULT_LIMITS: list = ["60 per minute"]
+    DEFAULT_LIMITS: str = "60 per minute"
 
     # HTTP client
     REQUEST_TIMEOUT: tuple = (4, 10)
@@ -49,7 +49,8 @@ class Config:
 
 
 class DevelopmentConfig(Config):
-    DEBUG: bool = True
+    SECRET_KEY: str = os.environ.get("SECRET_KEY", "development-only-change-me")
+    DEBUG: bool = os.environ.get("FLASK_DEBUG", "0") == "1"
     SESSION_COOKIE_SECURE: bool = False
     WTF_CSRF_ENABLED: bool = False
 
@@ -76,4 +77,18 @@ config_map = {
 def get_config():
     """Return the correct config class based on FLASK_ENV."""
     env = os.environ.get("FLASK_ENV", "development").lower()
-    return config_map.get(env, DevelopmentConfig)
+    selected = config_map.get(env, DevelopmentConfig)
+    secret_key = os.environ.get("SECRET_KEY", "")
+    if env == "production":
+        if len(secret_key) < 32 or secret_key == "replace-with-a-random-secret":
+            raise RuntimeError(
+                "Set SECRET_KEY to a random value of at least 32 characters in production."
+            )
+    runtime_values = {}
+    if secret_key:
+        runtime_values["SECRET_KEY"] = secret_key
+    if os.environ.get("DB_PATH"):
+        runtime_values["DB_PATH"] = os.environ["DB_PATH"]
+    if runtime_values:
+        return type(f"Configured{selected.__name__}", (selected,), runtime_values)
+    return selected

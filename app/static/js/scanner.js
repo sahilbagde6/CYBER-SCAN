@@ -64,7 +64,10 @@ async function startScan() {
   try {
     const res  = await fetch("/api/scan", {
       method:  "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRFToken": document.querySelector('meta[name="csrf-token"]')?.content || "",
+      },
       body:    JSON.stringify({ url: raw, options: getOptions() }),
     });
 

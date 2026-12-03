@@ -5,8 +5,10 @@ Uses a persistent session for connection reuse.
 
 import os
 import logging
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 import requests
+from ..utils.validators import ssrf_guard_or_raise
+from ..utils.http_client import _make_session
 
 log = logging.getLogger(__name__)
 
@@ -55,21 +57,27 @@ def brute_directories(
     """
     words   = _load_wordlist()
     results: list[dict] = []
+    hostname = urlparse(base_url).hostname
+    if not hostname:
+        return results
 
     log.info("Dir brute-force started: target=%s words=%d", base_url, len(words))
 
-    with requests.Session() as session:
+    with _make_session(max_retries=0) as session:
         session.headers["User-Agent"] = _USER_AGENT
 
         for word in words:
             target = urljoin(base_url.rstrip("/") + "/", word)
             try:
+                # Resolve and reject private destinations before each probe.
+                # Redirects are disabled below to keep probes on the approved host.
+                ssrf_guard_or_raise(hostname)
                 # Use HEAD first for speed — fall back to GET if method not allowed
-                resp = session.head(target, timeout=timeout, allow_redirects=True)
+                resp = session.head(target, timeout=timeout, allow_redirects=False)
                 code = resp.status_code
 
                 if code in (405, 403):
-                    resp = session.get(target, timeout=timeout, allow_redirects=True)
+                    resp = session.get(target, timeout=timeout, allow_redirects=False)
                     code = resp.status_code
 
                 if code in _INTERESTING_CODES:
@@ -81,6 +89,9 @@ def brute_directories(
 
             except requests.exceptions.Timeout:
                 log.debug("Timeout probing %s", target)
+            except ValueError as exc:
+                log.warning("Directory scan blocked for %s: %s", hostname, exc)
+                break
             except requests.exceptions.RequestException as exc:
                 log.debug("Request error for %s: %s", target, exc)
 

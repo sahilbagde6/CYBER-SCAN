@@ -4,6 +4,7 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta name="description" content="Securitry — Web Security Reconnaissance Toolkit"/>
+  <meta name="csrf-token" content="{{ csrf_token() }}"/>
   <title>{% block title %}SECURITRY{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
@@ -22,7 +23,10 @@
         {% if current_user.is_authenticated %}
           <a href="/dashboard" class="nav-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}">DASHBOARD</a>
           <span class="nav-user">⬡ {{ current_user.username }}</span>
-          <a href="/auth/logout" class="nav-btn nav-btn--outline">LOGOUT</a>
+          <form action="{{ url_for('auth.logout') }}" method="post" class="nav-logout-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <button type="submit" class="nav-btn nav-btn--outline">LOGOUT</button>
+          </form>
         {% else %}
           <a href="/auth/login"  class="nav-link {% if request.endpoint == 'auth.login'  %}active{% endif %}">LOGIN</a>
           <a href="/auth/signup" class="nav-btn">SIGN UP</a>

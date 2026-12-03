@@ -32,7 +32,8 @@ def create_app() -> Flask:
     setup_logging(app)
 
     # ── Extensions ───────────────────────────────────────────────────────
-    limiter.init_app(app, default_limits=app.config["DEFAULT_LIMITS"])
+    app.config["RATELIMIT_DEFAULT"] = app.config["DEFAULT_LIMITS"]
+    limiter.init_app(app)
     login_manager.init_app(app)
     csrf.init_app(app)
 

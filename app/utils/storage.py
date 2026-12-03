@@ -153,12 +153,15 @@ def list_scans(db_path: str, limit: int = 20, user_id: int | None = None) -> lis
     return rows
 
 
-def get_scan_by_id(db_path: str, scan_id: int) -> dict | None:
-    """Return a full scan result dict by ID."""
+def get_scan_by_id(db_path: str, scan_id: int, user_id: int | None = None) -> dict | None:
+    """Return a full scan result dict by ID, optionally scoped to its owner."""
     con = sqlite3.connect(db_path)
     con.row_factory = sqlite3.Row
     cur = con.cursor()
-    cur.execute("SELECT * FROM scans WHERE id = ?", (scan_id,))
+    if user_id is None:
+        cur.execute("SELECT * FROM scans WHERE id = ?", (scan_id,))
+    else:
+        cur.execute("SELECT * FROM scans WHERE id = ? AND user_id = ?", (scan_id, user_id))
     row = cur.fetchone()
     con.close()
     if not row:
